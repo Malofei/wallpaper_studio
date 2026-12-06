@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Локальный редактор модульных обоев для Wallpaper Engine.">
+  <title>Wallpaper Studio</title>
+  <link rel="stylesheet" href="/editor.css">
+  <link rel="stylesheet" href="/modules.css">
+  <script defer src="/runtime.js"></script>
+  <script defer src="/export.js"></script>
+  <script defer src="/editor.js"></script>
+</head>
+<body>
+  <header class="app-bar">
+    <div class="brand"><span class="brand-icon" data-icon="window"></span><strong>Wallpaper<span> Studio</span></strong></div>
+    <span class="app-separator"></span>
+    <input id="project-name" class="project-name" aria-label="Название обоев" maxlength="70" value="Ночной город">
+    <div class="app-actions">
+      <button id="open-project" class="tool-button" type="button" title="Открыть файл макета"><span data-icon="folder"></span><span class="optional-label">Открыть</span></button>
+      <button id="save-project" class="tool-button" type="button" title="Скачать редактируемый макет"><span data-icon="save"></span><span class="optional-label">Сохранить</span></button>
+      <button id="export" class="button secondary" type="button"><span data-icon="download"></span><span class="optional-label">Экспорт обоев</span></button>
+      <button id="install" class="button primary" type="button"><span data-icon="desktop"></span><span>Поставить на рабочий стол</span></button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="library" aria-label="Библиотека модулей">
+      <header class="sidebar-head"><h1>Модули</h1><p>Перетащи модуль на макет</p></header>
+      <div id="palette" class="palette"></div>
+      <footer class="library-footer">
+        <button id="help" class="tool-button" type="button"><span data-icon="help"></span>Справка и подключение</button>
+      </footer>
+    </aside>
+
+    <section class="canvas-area" aria-labelledby="canvas-title">
+      <header class="canvas-bar">
+        <div>
+          <h2 id="canvas-title">Макет рабочего стола</h2>
+          <span id="canvas-dim" class="canvas-dim">1920 × 1080</span>
+        </div>
+        <div class="canvas-actions">
+          <button id="grid" type="button" class="square tool-button" aria-label="Привязка к сетке" aria-pressed="true" title="Привязка к сетке"><span data-icon="grid"></span></button>
+          <button id="preview" type="button" class="tool-button preview-button" aria-pressed="false"><span data-icon="eye"></span><span>Предпросмотр</span></button>
+        </div>
+      </header>
+      <div id="stage-well" class="stage-well">
+        <div id="stage-frame" class="stage-frame">
+          <div id="stage" class="wall-surface" aria-label="Макет обоев"></div>
+        </div>
+      </div>
+      <footer class="canvas-footer">
+        <span id="save-status" role="status">Загрузка макета…</span>
+        <span class="canvas-hints"><kbd>Del</kbd> удалить <kbd>Ctrl</kbd> + <kbd>Z</kbd> отменить</span>
+        <span id="stage-count">5 модулей</span>
+      </footer>
+    </section>
+
+    <aside class="inspector" aria-label="Настройки обоев">
+      <div class="inspector-tabs" role="tablist" aria-label="Настройки">
+        <button id="tab-module" type="button" role="tab" aria-selected="true">Модуль</button>
+        <button id="tab-wall" type="button" role="tab" aria-selected="false">Обои</button>
+      </div>
+      <div id="inspector-body" class="inspector-body" role="tabpanel"></div>
+    </aside>
+  </main>
+  <input id="open-input" type="file" accept=".json,application/json" hidden>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="install-dialog" class="modal" aria-labelledby="install-title">
+    <div class="modal-content">
+      <header class="modal-head"><span class="modal-icon" data-icon="desktop"></span><div><h2 id="install-title">Установка обоев</h2><p id="install-status" role="status">Подготовка проекта…</p></div><button id="install-close" type="button" class="square tool-button" data-close="install-dialog" aria-label="Закрыть" disabled><span data-icon="close"></span></button></header>
+      <p class="notice">Обои применяются к монитору 1 в Wallpaper Engine. Для процессов и системы оставь Wallpaper Studio запущенным.</p>
+    </div>
+  </dialog>
+  <dialog id="color-dialog" class="modal color-dialog" aria-labelledby="color-title">
+    <form id="color-form">
+      <header class="modal-head"><span class="modal-icon" data-icon="palette"></span><div><h2 id="color-title">Цвет</h2><p id="color-target"></p></div><button type="button" class="square tool-button" data-close="color-dialog" aria-label="Закрыть"><span data-icon="close"></span></button></header>
+      <div id="color-plane" class="color-plane" tabindex="0" role="slider" aria-label="Насыщенность и яркость" aria-valuemin="0" aria-valuemax="100">
+        <span id="color-cursor" aria-hidden="true"></span>
+      </div>
+      <label class="picker-hue"><span>Тон</span><input id="color-hue" type="range" min="0" max="359" value="0"></label>
+      <div id="color-presets" class="color-presets" aria-label="Готовые цвета"></div>
+      <div class="picker-values">
+        <label class="field">HEX<input id="color-hex" type="text" aria-label="Цвет HEX" maxlength="7" spellcheck="false" autocomplete="off"></label>
+        <div class="color-samples" aria-hidden="true">
+          <span><i id="color-before"></i>Исходный</span>
+          <span><i id="color-after"></i>Новый</span>
+        </div>
+      </div>
+      <footer class="modal-foot"><button type="button" class="button secondary" data-close="color-dialog">Отмена</button><button type="submit" class="button primary">Применить</button></footer>
+    </form>
+  </dialog>
+  <dialog id="export-dialog" class="modal">
+    <form id="export-form">
+      <header class="modal-head"><span class="modal-icon" data-icon="download"></span><div><h2>Экспорт обоев</h2><p>Web-проект для Wallpaper Engine</p></div><button type="button" class="square tool-button" data-close="export-dialog" aria-label="Закрыть"><span data-icon="close"></span></button></header>
+      <label class="field">Название<input id="export-title" maxlength="70" required></label>
+      <label class="field">Описание для Workshop<textarea id="export-description" rows="3" maxlength="900"></textarea></label>
+      <label class="field">Возрастная категория<select id="export-rating"><option value="Everyone">Для всех</option><option value="Questionable">Для старшей аудитории</option><option value="Mature">Для взрослых</option></select></label>
+      <p id="export-bridge-note" class="notice" hidden>Процессы и система требуют локального сборщика у каждого подписчика. Инструкция по подключению добавится в описание проекта.</p>
+      <ol class="guide-steps">
+        <li>Распакуй ZIP в отдельную папку внутри <code>wallpaper_engine\projects\myprojects</code>.</li>
+        <li>Открой папку как существующий проект в редакторе Wallpaper Engine.</li>
+        <li>Для публикации используй меню Workshop в редакторе.</li>
+      </ol>
+      <footer class="modal-foot"><button type="button" class="button secondary" data-close="export-dialog">Отмена</button><button id="download" type="submit" class="button primary"><span data-icon="download"></span>Скачать ZIP</button></footer>
+    </form>
+  </dialog>
+  <dialog id="help-dialog" class="modal">
+    <div class="modal-content">
+      <header class="modal-head"><span class="modal-icon" data-icon="help"></span><div><h2>Справка и подключение</h2><p>Wallpaper Studio</p></div><button type="button" class="square tool-button" data-close="help-dialog" aria-label="Закрыть"><span data-icon="close"></span></button></header>
+      <section class="help-section"><h3>Процессы и система</h3><p>Кнопка «Поставить на рабочий стол» автоматически подключает данные Windows. Оставь Wallpaper Studio запущенным. При установке из ZIP каждый подписчик вводит свой код в свойство «Код локального мониторинга» в Wallpaper Engine.</p><button id="copy-key" type="button" class="button secondary"><span data-icon="copy"></span>Скопировать мой код</button><label id="key-field" class="field key-field" hidden>Код для ручного копирования<input id="key-value" type="text" readonly autocomplete="off" spellcheck="false"></label></section>
+      <section class="help-section"><h3>Погода и музыка</h3><p>Погода использует Open-Meteo для выбранного города. Музыка реагирует на системный звук, включая приложения, браузер и игры. Название, исполнитель и обложка появляются, когда приложение передаёт их Windows. В Wallpaper Engine включи запись звука и медиаинтеграцию в настройках. В редакторе также доступен тестовый аудиофайл.</p><a href="/NAudio-LICENSE.txt" target="_blank" rel="noopener noreferrer">Лицензия аудиобиблиотеки NAudio</a></section>
+      <section class="help-section"><h3>Импорт и публикация</h3><p>Распакуй ZIP в новую папку внутри <code>wallpaper_engine\projects\myprojects</code> и открой её как существующий проект. В меню Workshop есть подготовка к публикации. Используй изображения и шрифты, на публикацию которых у тебя есть права.</p><a href="https://docs.wallpaperengine.io/en/web/first/gettingstarted.html" target="_blank" rel="noopener noreferrer">Документация Wallpaper Engine</a></section>
+    </div>
+  </dialog>
+</body>
+</html>
