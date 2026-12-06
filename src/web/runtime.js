@@ -105,8 +105,8 @@ window.WallStudio = (() => {
     calendar: '<div class="calendar-head"><strong></strong><div class="calendar-actions"><button type="button" data-cal="-1" aria-label="Предыдущий месяц">−</button><button type="button" data-cal="1" aria-label="Следующий месяц">+</button></div></div><div class="calendar-grid"></div>',
     music: '<div class="music-inner"><div class="music-titles"><strong></strong><span class="muted"></span></div><div class="music-cover" aria-hidden="true">♫<img alt="" hidden></div><canvas class="spectrum" aria-label="Визуализатор звука"></canvas><p class="music-state muted"></p></div>',
     image: '<img alt="" hidden><div class="picture-empty">Добавь изображение</div>',
-    processes: '<table class="process-table"><thead><tr><th><button data-sort="name" type="button">Имя</button></th><th><button data-sort="cpu" type="button">ЦП</button></th><th><button data-sort="memory" type="button">Память</button></th><th><button data-sort="io" type="button">Ввод-вывод</button></th></tr></thead><tbody></tbody></table><p class="module-empty"></p>',
-    system: '<div class="system-inner" hidden><div class="system-grid"></div><footer class="system-foot"><span class="system-hardware"></span><span class="system-duration">2 мин</span></footer></div><p class="module-empty" hidden></p>',
+    processes: '<p class="telemetry-status" role="status" hidden></p><table class="process-table"><thead><tr><th><button data-sort="name" type="button">Имя</button></th><th><button data-sort="cpu" type="button">ЦП</button></th><th><button data-sort="memory" type="button">Память</button></th><th><button data-sort="io" type="button">Ввод-вывод</button></th></tr></thead><tbody></tbody></table><p class="module-empty"></p>',
+    system: '<div class="system-inner" hidden><p class="telemetry-status" role="status" hidden></p><div class="system-grid"></div><footer class="system-foot"><span class="system-hardware"></span><span class="system-duration">2 мин</span></footer></div><p class="module-empty" hidden></p>',
     note: '<p class="notes-text"></p>',
     countdown: '<div class="countdown-main"><strong class="countdown-value"></strong><p class="countdown-event muted"></p></div>',
   };
@@ -122,7 +122,8 @@ window.WallStudio = (() => {
     stage.append(scene);
     const modules = new Map(), forecasts = new Map(), fontLoads = new Map(), calendarFormatters = new Map();
     let activeModel, assetResolvers = {};
-    let bridgeKey = "", telemetry = null, bridgeBusy = false, bridgeStatus = "unpaired", bridgeLast = 0;
+    let bridgeKey = "", telemetry = null, bridgeRequest = null, bridgeStatus = "unpaired", bridgeLast = 0;
+    let wallpaperPaused = false;
     let nowPlaying = {}, testAudio = null, audioContext = null, analyser = null, testUrl = null;
     let nativeMedia = {}, nativeAudioReady = null, nativeAudioBusy = false, nativeMediaBusy = false, lastSound = 0, lastNativeAudio = 0;
     const silentAudio = Array(128).fill(0);
@@ -537,6 +538,8 @@ window.WallStudio = (() => {
     function bridge(newKey) {
       const key = typeof newKey === "string" && /^[0-9a-f]{48}$/i.test(newKey.trim()) ? newKey.trim().toLowerCase() : "";
       if (key === bridgeKey) return;
+      bridgeRequest?.abort();
+      bridgeRequest = null;
       bridgeKey = key;
       bridgeLast = 0;
       bridgeStatus = key ? "loading" : "unpaired";
@@ -557,11 +560,11 @@ window.WallStudio = (() => {
     }
 
     async function requestTelemetry() {
-      if (bridgeBusy || !bridgeKey || !hasTelemetry() || (isEditor && document.hidden) || Date.now() - bridgeLast < 800) return;
-      bridgeBusy = true;
+      if (bridgeRequest || !bridgeKey || !hasTelemetry() || wallpaperPaused || (isEditor && document.hidden) || Date.now() - bridgeLast < 800) return;
       bridgeLast = Date.now();
       const key = bridgeKey;
       const controller = new AbortController();
+      bridgeRequest = controller;
       const timer = setTimeout(() => controller.abort(), 1750);
       try {
         const response = await fetch(`${BRIDGE}/bridge/${key}/stats`, { cache: "no-store", signal: controller.signal, referrerPolicy: "no-referrer" });
@@ -569,21 +572,43 @@ window.WallStudio = (() => {
         const values = await response.json();
         if (!available(values.timestamp) || Date.now() - values.timestamp > 12000 || !Array.isArray(values.groups))
           throw new Error("Old data");
-        if (key === bridgeKey && values.timestamp !== telemetry?.timestamp) {
+        if (key === bridgeKey && bridgeRequest === controller &&
+            (values.timestamp !== telemetry?.timestamp || bridgeStatus !== "live")) {
           recordSystemSample(values);
           telemetry = values;
           bridgeStatus = "live";
           redrawTelemetry();
         }
       } catch {
-        if (key === bridgeKey) {
+        if (key === bridgeKey && bridgeRequest === controller) {
           if (!telemetry || Date.now() - telemetry.timestamp > 9500) {
-            telemetry = null;
-            bridgeStatus = "offline";
+            bridgeStatus = telemetry ? "stale" : "offline";
             redrawTelemetry();
           }
         }
-      } finally { clearTimeout(timer); bridgeBusy = false; }
+      } finally {
+        clearTimeout(timer);
+        if (bridgeRequest === controller) bridgeRequest = null;
+      }
+    }
+
+    function resumeTelemetry() {
+      tick();
+      // Discard a request whose timeout was frozen together with the wallpaper.
+      if (bridgeRequest && Date.now() - bridgeLast < 1750) return;
+      bridgeRequest?.abort();
+      bridgeRequest = null;
+      bridgeLast = 0;
+      requestTelemetry();
+    }
+
+    function renderTelemetryStatus(record) {
+      const status = record.content.querySelector(".telemetry-status");
+      status.hidden = !telemetry || bridgeStatus !== "stale";
+      if (!status.hidden) {
+        const time = new Date(telemetry.timestamp).toLocaleTimeString("ru-RU");
+        setText(status, `Нет свежих данных. Последнее обновление: ${time}. Переподключение…`);
+      }
     }
 
     function telemetryMessage() {
@@ -597,6 +622,7 @@ window.WallStudio = (() => {
       const version = [bridgeStatus, telemetry?.timestamp, s.sort, s.scope, s.rows].join("|");
       if (!force && record.processVersion === version) return;
       record.processVersion = version;
+      renderTelemetryStatus(record);
       const tbody = record.content.querySelector("tbody");
       const note = record.content.querySelector(".module-empty");
       const sort = record.sort || s.sort;
@@ -682,16 +708,23 @@ window.WallStudio = (() => {
     }
 
     function recordSystemSample(values) {
-      const last = systemHistory.at(-1)?.timestamp;
-      if (values.timestamp === last) return;
-      if (values.timestamp < last) systemHistory.length = 0;
+      if (values.timestamp < systemHistory.at(-1)?.timestamp) systemHistory.length = 0;
+      const cutoff = values.timestamp - historyDuration;
+      const samples = new Map(systemHistory.map(sample => [sample.timestamp, sample]));
+      // Restore the bounded native history after Wallpaper Engine resumes playback.
+      for (const entry of (Array.isArray(values.history) ? values.history.slice(-64) : [])) {
+        if (!available(entry?.timestamp) || entry.timestamp < cutoff || entry.timestamp > values.timestamp) continue;
+        const sample = { timestamp: entry.timestamp };
+        for (const [key] of systemMetrics) sample[key] = available(entry[key]) ? entry[key] : null;
+        samples.set(sample.timestamp, sample);
+      }
       const sample = { timestamp: values.timestamp, ram: ramUsage(values) };
       for (const [key] of systemMetrics) {
         if (key !== "ram") sample[key] = available(values[key]) ? values[key] : null;
       }
-      systemHistory.push(sample);
-      const cutoff = values.timestamp - historyDuration;
-      while (systemHistory[0].timestamp < cutoff || systemHistory.length > 64) systemHistory.shift();
+      samples.set(sample.timestamp, sample);
+      systemHistory.splice(0, systemHistory.length, ...[...samples.values()]
+        .filter(entry => entry.timestamp >= cutoff).sort((a, b) => a.timestamp - b.timestamp).slice(-64));
     }
 
     function drawSystemChart(canvas, key, accent, grid, networkMax) {
@@ -780,6 +813,7 @@ window.WallStudio = (() => {
       const version = [bridgeStatus, telemetry?.timestamp, hardware].join("|");
       if (record.systemVersion === version) return;
       record.systemVersion = version;
+      renderTelemetryStatus(record);
       const inner = record.content.querySelector(".system-inner");
       const note = record.content.querySelector(".module-empty");
       note.hidden = !!telemetry;
@@ -825,12 +859,20 @@ window.WallStudio = (() => {
       for (const record of modules.values()) if (record.model.kind === "weather") renderWeather(record);
     }, 75000);
     new ResizeObserver(resize).observe(stage);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); requestTelemetry(); } });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) resumeTelemetry(); });
+    window.addEventListener("focus", resumeTelemetry);
 
     function setupWallpaperEngine() {
       window.wallpaperPropertyListener = {
         applyUserProperties(properties) {
           if (properties.studiokey) bridge(properties.studiokey.value);
+        },
+        setPaused(paused) {
+          wallpaperPaused = !!paused;
+          if (wallpaperPaused) {
+            bridgeRequest?.abort();
+            bridgeRequest = null;
+          } else resumeTelemetry();
         },
       };
       if (!activeModel.modules.some(module => module.kind === "music")) return;

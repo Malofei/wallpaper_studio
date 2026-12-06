@@ -33,6 +33,13 @@ internal static partial class StudioApp
         private readonly string cpuName = ReadRegistry(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString");
         private readonly string windowsBuild = ReadRegistry(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuild");
         private readonly DisplayDevice[] displays = ReadDisplays();
+        private readonly Queue<HistorySample> history = new Queue<HistorySample>();
+
+        private sealed class HistorySample
+        {
+            public long timestamp;
+            public double? cpu, gpu, ram, disk, rx, tx;
+        }
 
         public object Sample()
         {
@@ -76,17 +83,27 @@ internal static partial class StudioApp
             }
             var network = ReadNetwork(elapsed);
             var groups = ReadProcesses(elapsed, warm, gpuRows != null, gpuByPid);
+            long timestamp = (DateTime.UtcNow.Ticks - 621355968000000000L) / TimeSpan.TicksPerMillisecond;
+            double? gpu = gpuRows == null ? null : (double?)Percent(gpuByEngine.Values.DefaultIfEmpty(0).Max());
+            double? disk = perf.Value(perf.Disk, false);
+            history.Enqueue(new HistorySample {
+                timestamp = timestamp, cpu = cpu, gpu = gpu, disk = disk,
+                ram = memoryAvailable && mem.TotalPhysical > 0
+                    ? (double?)(100.0 * (mem.TotalPhysical - mem.AvailablePhysical) / mem.TotalPhysical) : null,
+                rx = network.Rx, tx = network.Tx
+            });
+            while (history.Count > 64 || history.Peek().timestamp < timestamp - 120000) history.Dequeue();
             return new
             {
-                timestamp = (DateTime.UtcNow.Ticks - 621355968000000000L) / TimeSpan.TicksPerMillisecond,
+                timestamp = timestamp, history = history.ToArray(),
                 cpu = cpu, cpuName = cpuName, logicalProcessors = Environment.ProcessorCount,
                 memoryUsed = memoryAvailable ? (ulong?)(mem.TotalPhysical - mem.AvailablePhysical) : null,
                 memoryTotal = memoryAvailable ? (ulong?)mem.TotalPhysical : null,
-                gpu = gpuRows == null ? null : (double?)Percent(gpuByEngine.Values.DefaultIfEmpty(0).Max()),
+                gpu = gpu,
                 gpuName = string.Join(" / ", displays.Select(x => x.Name)),
                 vramUsed = vramRows == null ? null : (long?)vramRows.Values.Sum(),
                 vramTotal = (long)displays.Sum(x => x.Memory),
-                disk = perf.Value(perf.Disk, false), diskRead = perf.Value(perf.DiskRead, true),
+                disk = disk, diskRead = perf.Value(perf.DiskRead, true),
                 diskWrite = perf.Value(perf.DiskWrite, true),
                 rx = network.Rx, tx = network.Tx, adapter = network.Name,
                 osBuild = windowsBuild, uptime = Native.GetTickCount64() / 1000,

@@ -38,7 +38,6 @@ internal static partial class StudioApp
     private static byte[] oldEnglish;
     private static string pairingCode;
     private static string pairingPath;
-    private static long lastTelemetryRequest;
 
     [STAThread]
     private static int Main(string[] args)
@@ -187,17 +186,13 @@ internal static partial class StudioApp
         var json = new JavaScriptSerializer { MaxJsonLength = 4000000 };
         while (true)
         {
-            if (DateTime.UtcNow.Ticks - Interlocked.Read(ref lastTelemetryRequest) > TimeSpan.FromSeconds(20).Ticks)
-            {
-                snapshot = null;
-                Thread.Sleep(500);
-                continue;
-            }
             try
             {
                 using (var sampler = new Sampler())
                 {
-                    while (DateTime.UtcNow.Ticks - Interlocked.Read(ref lastTelemetryRequest) <= TimeSpan.FromSeconds(20).Ticks)
+                    // Wallpaper Engine freezes web wallpapers while the desktop is covered.
+                    // Keep the counters warm and the latest snapshot ready independently.
+                    while (true)
                     {
                         snapshot = Encoding.UTF8.GetBytes(json.Serialize(sampler.Sample()));
                         Thread.Sleep(2000);
@@ -206,7 +201,8 @@ internal static partial class StudioApp
             }
             catch (Exception)
             {
-                snapshot = null;
+                // Keep the last successful sample during recovery. Its timestamp lets
+                // clients distinguish stale readings from current measurements.
                 Thread.Sleep(3000);
             }
         }
@@ -275,7 +271,6 @@ internal static partial class StudioApp
                     }
                     if (method == "GET" && suffix == "stats")
                     {
-                        Interlocked.Exchange(ref lastTelemetryRequest, DateTime.UtcNow.Ticks);
                         var data = snapshot;
                         if (data == null) Reply(stream, "503 Service Unavailable", "application/json", new byte[0], cors);
                         else Reply(stream, "200 OK", "application/json; charset=utf-8", data, cors);
