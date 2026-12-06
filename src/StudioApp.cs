@@ -136,12 +136,14 @@ internal static partial class StudioApp
     {
         using (var context = new ApplicationContext())
         using (var menu = new ContextMenuStrip())
+        using (var iconStream = typeof(StudioApp).Assembly.GetManifestResourceStream("wallpaper-studio.ico"))
+        using (var trayIcon = new Icon(iconStream, SystemInformation.SmallIconSize))
         using (var icon = new NotifyIcon())
         {
             menu.Items.Add("Открыть конструктор", null, (sender, args) => OpenEditor());
             menu.Items.Add("Выйти", null, (sender, args) => context.ExitThread());
             icon.Text = "Wallpaper Studio";
-            icon.Icon = SystemIcons.Application;
+            icon.Icon = trayIcon;
             icon.ContextMenuStrip = menu;
             icon.DoubleClick += (sender, args) => OpenEditor();
             icon.Visible = true;

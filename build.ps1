@@ -10,6 +10,7 @@ $build = Join-Path $root 'build'
 $cache = Join-Path $build 'cache'
 $dependencies = Join-Path $build 'dependencies'
 $release = Join-Path $build 'release'
+$appIcon = Join-Path $source 'wallpaper-studio.ico'
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $metadata = Join-Path $env:WINDIR 'System32\WinMetadata'
 
@@ -108,6 +109,7 @@ $arguments = @(
     '/nologo', '/nowarn:1701', '/target:winexe', '/optimize+', '/platform:anycpu', '/codepage:65001',
     '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Windows.Forms.dll', '/r:System.IO.Compression.dll',
     ('/r:' + $audio), ('/r:' + $runtime), ('/resource:' + $audio + ',NAudio.dll'),
+    ('/win32icon:' + $appIcon), ('/resource:' + $appIcon + ',wallpaper-studio.ico'),
     ('/out:' + (Join-Path $release 'Wallpaper Studio.exe'))
 )
 $arguments += @(Get-ChildItem -LiteralPath $metadata -Filter '*.winmd' -File | Sort-Object Name | ForEach-Object { '/r:' + $_.FullName })
