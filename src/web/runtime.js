@@ -20,19 +20,90 @@ window.WallStudio = (() => {
     heavy: 'Impact, "Arial Black", sans-serif', book: '"Palatino Linotype", Georgia, serif',
   };
   const fontLabels = { oldenglish: "Old English Text MT", mono: "Cascadia Mono", ui: "Segoe UI", classic: "Georgia", typewriter: "Courier New", compact: "Arial Narrow", terminal: "Lucida Console", heavy: "Impact", book: "Palatino" };
-  const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
-  const short = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
-  const compare = new Intl.Collator("ru", { sensitivity: "base", numeric: true });
+  const translations = {
+    ru: {
+      locale: "ru-RU",
+      titles: { clock: ["Местное время", "Система времени"], weather: ["Погода"], calendar: ["Календарь"],
+        countdown: ["До события"], music: ["Аудио", "Аудиосигнал"], image: ["Изображение"],
+        processes: ["Процессы Windows", "Процессы"], system: ["Монитор системы"], note: ["Заметка"] },
+      weekdays: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
+      name: "Имя", cpu: "ЦП", gpu: "ГП", ram: "ОЗУ", disk: "Диски", rx: "Приём", tx: "Отдача",
+      memory: "Память", io: "Ввод-вывод", mb: "МБ", gb: "ГБ", mbPerSecond: "МБ/с", mbitsPerSecond: "Мбит/с",
+      duration: "2 мин", chartHistory: "история за две минуты", previousMonth: "Предыдущий месяц", nextMonth: "Следующий месяц",
+      day: "д", eventDue: "Время пришло", setEventDate: "Укажи дату события", defaultEvent: "Моё событие",
+      defaultNote: "Запиши здесь то, что хочешь видеть на рабочем столе.", addImage: "Добавь изображение",
+      clear: "Ясно", partlyCloudy: "Переменная облачность", overcast: "Пасмурно", fog: "Туман",
+      drizzle: "Морось", rain: "Дождь", snow: "Снег", storm: "Гроза", feelsLike: "ощущается",
+      loadingWeather: "Загрузка погоды…", weatherUnavailable: "Погода недоступна",
+      systemAudio: "Системный звук", testAudio: "Тестовый аудиофайл", audioVisualizer: "Визуализатор звука",
+      playing: "Playing", paused: "Paused", audioUnavailable: "Системный звук недоступен", waitingAudio: "Ожидание звука",
+      staleData: "Нет свежих данных. Последнее обновление", reconnecting: "Переподключение…",
+      connectingMonitor: "Подключение к локальному монитору…", connectingWindows: "Подключение к Windows…",
+      enterKey: "Введи «Код локального мониторинга» в свойствах обоев.",
+      startStudio: "Запусти Wallpaper Studio для данных Windows.", noProcesses: "Нет доступных процессов.",
+      windowsDataHint: "Данные Windows по локальному коду",
+    },
+    en: {
+      locale: "en-GB",
+      titles: { clock: ["Local time", "Time system"], weather: ["Weather"], calendar: ["Calendar"],
+        countdown: ["Countdown"], music: ["Audio", "Audio signal"], image: ["Image"],
+        processes: ["Windows processes", "Processes"], system: ["System monitor"], note: ["Note"] },
+      weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+      name: "Name", cpu: "CPU", gpu: "GPU", ram: "RAM", disk: "Disks", rx: "Download", tx: "Upload",
+      memory: "Memory", io: "I/O", mb: "MB", gb: "GB", mbPerSecond: "MB/s", mbitsPerSecond: "Mbit/s",
+      duration: "2 min", chartHistory: "two-minute history", previousMonth: "Previous month", nextMonth: "Next month",
+      day: "d", eventDue: "Time is up", setEventDate: "Set the event date", defaultEvent: "My event",
+      defaultNote: "Write what you would like to see on your desktop.", addImage: "Add an image",
+      clear: "Clear", partlyCloudy: "Partly cloudy", overcast: "Overcast", fog: "Fog",
+      drizzle: "Drizzle", rain: "Rain", snow: "Snow", storm: "Thunderstorm", feelsLike: "feels like",
+      loadingWeather: "Loading weather…", weatherUnavailable: "Weather unavailable",
+      systemAudio: "System audio", testAudio: "Test audio file", audioVisualizer: "Audio visualizer",
+      playing: "Playing", paused: "Paused", audioUnavailable: "System audio unavailable", waitingAudio: "Waiting for audio",
+      staleData: "No recent data. Last updated", reconnecting: "Reconnecting…",
+      connectingMonitor: "Connecting to the local monitor…", connectingWindows: "Connecting to Windows…",
+      enterKey: "Enter your local monitoring code in the wallpaper properties.",
+      startStudio: "Start Wallpaper Studio to view Windows data.", noProcesses: "No processes available.",
+      windowsDataHint: "Windows data via local monitoring",
+    },
+  };
+  for (const text of Object.values(translations)) {
+    text.number = new Intl.NumberFormat(text.locale, { maximumFractionDigits: 1 });
+    text.short = new Intl.NumberFormat(text.locale, { maximumFractionDigits: 2 });
+    text.compare = new Intl.Collator(text.locale, { sensitivity: "base", numeric: true });
+  }
+  const moduleText = (model) => translations[model.language] || translations.ru;
+
+  function setModuleLanguage(model, language) {
+    const previous = moduleText(model);
+    const next = translations[language] || translations.ru;
+    const titleIndex = previous.titles[model.kind].indexOf(model.title);
+    if (titleIndex >= 0) model.title = next.titles[model.kind][titleIndex];
+    if (model.kind === "note" && model.settings.text === previous.defaultNote) model.settings.text = next.defaultNote;
+    if (model.kind === "countdown" && model.settings.event === previous.defaultEvent) model.settings.event = next.defaultEvent;
+    model.language = next === translations.en ? "en" : "ru";
+  }
+
+  const cyrillic = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
+  const latin = ["a", "b", "v", "g", "d", "e", "yo", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "kh", "ts", "ch", "sh", "shch", "", "y", "", "e", "yu", "ya"];
+  const latinText = (value) => String(value).replace(/[а-яё]/gi, character => {
+    const replacement = latin[cyrillic.indexOf(character.toLowerCase())];
+    return character === character.toUpperCase() ? replacement.charAt(0).toUpperCase() + replacement.slice(1) : replacement;
+  });
+  function weatherCity(model) {
+    const city = model.settings.city;
+    if (model.language !== "en") return city;
+    const names = { "москва": "Moscow", "санкт-петербург": "Saint Petersburg" };
+    return names[city.toLowerCase()] || latinText(city);
+  }
   const BRIDGE = "http://127.0.0.1:44281";
   const available = Number.isFinite;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-  const pct = (value) => available(value) ? `${number.format(value)}%` : "—";
-  const mb = (value) => available(value) ? `${number.format(value / 2 ** 20)} МБ` : "—";
-  const io = (value) => available(value) ? `${short.format(value / 1e6)} МБ/с` : "—";
-  const net = (value) => available(value) ? `${short.format(value * 8 / 1e6)} Мбит/с` : "—";
+  const pct = (value, text) => available(value) ? `${text.number.format(value)}%` : "—";
+  const mb = (value, text) => available(value) ? `${text.number.format(value / 2 ** 20)} ${text.mb}` : "—";
+  const io = (value, text) => available(value) ? `${text.short.format(value / 1e6)} ${text.mbPerSecond}` : "—";
+  const net = (value, text) => available(value) ? `${text.short.format(value * 8 / 1e6)} ${text.mbitsPerSecond}` : "—";
   const systemMetrics = [
-    ["cpu", "ЦП", pct], ["gpu", "ГП", pct], ["ram", "ОЗУ", pct],
-    ["disk", "Диски", pct], ["rx", "Приём", net], ["tx", "Отдача", net],
+    ["cpu", pct], ["gpu", pct], ["ram", pct], ["disk", pct], ["rx", net], ["tx", net],
   ];
   const historyDuration = 120000;
   const formatPct = (value) => value * 100 + "%";
@@ -49,7 +120,7 @@ window.WallStudio = (() => {
     const def = kinds[kind];
     return {
       id: "m" + globalThis.crypto.randomUUID().replace(/-/g, ""),
-      kind, title: def.title, x: .045, y: .07,
+      kind, language: "ru", title: def.title, x: .045, y: .07,
       w: Math.min(.95, def.w / model.width), h: Math.min(.95, def.h / model.height),
       style: { background: "#21111f", header: "#2a1425", text: "#fff0f2", accent: "#ffc4bc", border: "#b16b78", opacity: 91, font: "oldenglish", size: def.font },
       settings: { ...def.settings },
@@ -87,26 +158,26 @@ window.WallStudio = (() => {
     storm: "M7 16a4 4 0 1 1 .1-8 5.5 5.5 0 0 1 10.3 1A3.5 3.5 0 0 1 19 16m-6-4-4 5h4l-2 5",
   };
   const weatherIcon = (name) => `<svg class="weather-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
-  function condition(code, day) {
+  function condition(code, day, text) {
     if (!available(code)) return ["—", "cloud"];
-    if (code === 0) return day ? ["Ясно", "clear"] : ["Ясно", "night"];
-    if (code < 3) return ["Переменная облачность", "cloud"];
-    if (code === 3) return ["Пасмурно", "cloud"];
-    if (code < 50) return ["Туман", "cloud"];
-    if (code < 60) return ["Морось", "rain"];
-    if (code < 70 || code >= 80 && code <= 82) return ["Дождь", "rain"];
-    if (code < 90) return ["Снег", "snow"];
-    return ["Гроза", "storm"];
+    if (code === 0) return [text.clear, day ? "clear" : "night"];
+    if (code < 3) return [text.partlyCloudy, "cloud"];
+    if (code === 3) return [text.overcast, "cloud"];
+    if (code < 50) return [text.fog, "cloud"];
+    if (code < 60) return [text.drizzle, "rain"];
+    if (code < 70 || code >= 80 && code <= 82) return [text.rain, "rain"];
+    if (code < 90) return [text.snow, "snow"];
+    return [text.storm, "storm"];
   }
 
   const templates = {
     clock: '<div class="clock-main"><strong class="clock-face"></strong><p class="clock-date muted"></p><span class="clock-zone" hidden></span></div>',
     weather: '<div class="weather-main"><div class="weather-top"><div><p class="weather-city muted"></p><strong class="temperature">—°</strong></div><div class="condition-icon"></div></div><p class="weather-line muted"></p><div class="weather-forecast"></div><a class="weather-attribution" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></div>',
-    calendar: '<div class="calendar-head"><strong></strong><div class="calendar-actions"><button type="button" data-cal="-1" aria-label="Предыдущий месяц">−</button><button type="button" data-cal="1" aria-label="Следующий месяц">+</button></div></div><div class="calendar-grid"></div>',
-    music: '<div class="music-inner"><div class="music-titles"><strong></strong><span class="muted"></span></div><div class="music-cover" aria-hidden="true">♫<img alt="" hidden></div><canvas class="spectrum" aria-label="Визуализатор звука"></canvas><p class="music-state muted"></p></div>',
-    image: '<img alt="" hidden><div class="picture-empty">Добавь изображение</div>',
-    processes: '<p class="telemetry-status" role="status" hidden></p><table class="process-table"><thead><tr><th><button data-sort="name" type="button">Имя</button></th><th><button data-sort="cpu" type="button">ЦП</button></th><th><button data-sort="memory" type="button">Память</button></th><th><button data-sort="io" type="button">Ввод-вывод</button></th></tr></thead><tbody></tbody></table><p class="module-empty"></p>',
-    system: '<div class="system-inner" hidden><p class="telemetry-status" role="status" hidden></p><div class="system-grid"></div><footer class="system-foot"><span class="system-hardware"></span><span class="system-duration">2 мин</span></footer></div><p class="module-empty" hidden></p>',
+    calendar: '<div class="calendar-head"><strong></strong><div class="calendar-actions"><button type="button" data-cal="-1" data-label="previousMonth">−</button><button type="button" data-cal="1" data-label="nextMonth">+</button></div></div><div class="calendar-grid"></div>',
+    music: '<div class="music-inner"><div class="music-titles"><strong></strong><span class="muted"></span></div><div class="music-cover" aria-hidden="true">♫<img alt="" hidden></div><canvas class="spectrum" data-label="audioVisualizer"></canvas><p class="music-state muted"></p></div>',
+    image: '<img alt="" hidden><div class="picture-empty" data-text="addImage"></div>',
+    processes: '<p class="telemetry-status" role="status" hidden></p><table class="process-table"><thead><tr><th><button data-sort="name" data-text="name" type="button"></button></th><th><button data-sort="cpu" data-text="cpu" type="button"></button></th><th><button data-sort="memory" data-text="memory" type="button"></button></th><th><button data-sort="io" data-text="io" type="button"></button></th></tr></thead><tbody></tbody></table><p class="module-empty"></p>',
+    system: '<div class="system-inner" hidden><p class="telemetry-status" role="status" hidden></p><div class="system-grid"></div><footer class="system-foot"><span class="system-hardware"></span><span class="system-duration" data-text="duration"></span></footer></div><p class="module-empty" hidden></p>',
     note: '<p class="notes-text"></p>',
     countdown: '<div class="countdown-main"><strong class="countdown-value"></strong><p class="countdown-event muted"></p></div>',
   };
@@ -160,6 +231,10 @@ window.WallStudio = (() => {
       node.style.setProperty("--grid", style.border + "58");
       node.style.setProperty("--font-size", style.size);
       node.style.setProperty("--module-font", fontFamily(style.font));
+      node.lang = model.language === "en" ? "en" : "ru";
+      const text = moduleText(model);
+      for (const label of record.content.querySelectorAll("[data-text]")) setText(label, text[label.dataset.text]);
+      for (const label of record.content.querySelectorAll("[data-label]")) label.setAttribute("aria-label", text[label.dataset.label]);
       setText(record.title, model.title);
       if (model.kind === "system") scheduleSystemCharts();
     }
@@ -257,15 +332,16 @@ window.WallStudio = (() => {
 
     function renderClock(record, date = new Date()) {
       const s = record.model.settings;
-      const signature = [s.zone, s.format, s.seconds].join("|");
+      const { locale } = moduleText(record.model);
+      const signature = [locale, s.zone, s.format, s.seconds].join("|");
       let formatter = calendarFormatters.get(signature);
       if (!formatter) {
         const zone = s.zone || undefined;
         try {
           formatter = {
-            time: new Intl.DateTimeFormat("ru-RU", { timeZone: zone, hour: "2-digit", minute: "2-digit",
+            time: new Intl.DateTimeFormat(locale, { timeZone: zone, hour: "2-digit", minute: "2-digit",
               second: s.seconds ? "2-digit" : undefined, hour12: s.format === "12" }),
-            date: new Intl.DateTimeFormat("ru-RU", { timeZone: zone, weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+            date: new Intl.DateTimeFormat(locale, { timeZone: zone, weekday: "long", day: "numeric", month: "long", year: "numeric" }),
           };
         } catch { return; }
         if (calendarFormatters.size > 64) calendarFormatters.clear();
@@ -279,14 +355,15 @@ window.WallStudio = (() => {
     }
 
     function renderCalendar(record, date = new Date()) {
+      const text = moduleText(record.model);
       const month = new Date(date.getFullYear(), date.getMonth() + record.calendarOffset, 1);
-      const signature = [month.getFullYear(), month.getMonth(), date.getDate(), date.getMonth(), record.model.settings.adjacent].join("|");
+      const signature = [text.locale, month.getFullYear(), month.getMonth(), date.getFullYear(), date.getDate(), date.getMonth(), record.model.settings.adjacent].join("|");
       if (record.calendarSignature === signature) return;
       record.calendarSignature = signature;
-      const label = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" }).format(month);
+      const label = new Intl.DateTimeFormat(text.locale, { month: "long", year: "numeric" }).format(month);
       setText(record.content.querySelector(".calendar-head strong"), label);
       const grid = record.content.querySelector(".calendar-grid");
-      const cells = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((day) => element("span", { class: "weekday" }, day));
+      const cells = text.weekdays.map((day) => element("span", { class: "weekday" }, day));
       const shift = (month.getDay() + 6) % 7;
       for (let i = 0; i < 42; i++) {
         const item = new Date(month.getFullYear(), month.getMonth(), 1 + i - shift);
@@ -298,6 +375,7 @@ window.WallStudio = (() => {
     }
 
     function renderCountdown(record, date = new Date()) {
+      const text = moduleText(record.model);
       const settings = record.model.settings;
       const target = new Date(settings.date);
       const value = record.content.querySelector(".countdown-value");
@@ -306,9 +384,9 @@ window.WallStudio = (() => {
         const left = Math.max(0, Math.ceil((target - date) / 1000));
         const day = Math.floor(left / 86400);
         const clock = [Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60].map(n => String(n).padStart(2, "0")).join(":");
-        setText(value, left ? `${day ? day + " д " : ""}${clock}` : "Время пришло");
+        setText(value, left ? `${day ? day + " " + text.day + " " : ""}${clock}` : text.eventDue);
       }
-      setText(record.content.querySelector(".countdown-event"), settings.date ? settings.event : "Укажи дату события");
+      setText(record.content.querySelector(".countdown-event"), settings.date ? settings.event : text.setEventDate);
     }
 
     function renderImage(record) {
@@ -351,23 +429,24 @@ window.WallStudio = (() => {
 
     function renderWeather(record) {
       const s = record.model.settings;
+      const text = moduleText(record.model);
       const key = [s.lat, s.lon, s.units].join("|");
       fetchForecast(s, key);
       const entry = forecasts.get(key);
       const data = entry?.data;
-      const version = [key, s.city, s.forecast, entry?.time, !!entry?.loading, !!data].join("|");
+      const version = [text.locale, key, s.city, s.forecast, entry?.time, !!entry?.loading, !!data].join("|");
       if (record.weatherVersion === version) return;
       record.weatherVersion = version;
-      setText(record.content.querySelector(".weather-city"), s.city);
+      setText(record.content.querySelector(".weather-city"), weatherCity(record.model));
       const current = data?.current;
-      const [text, icon] = condition(current?.weather_code, current?.is_day);
+      const [description, icon] = condition(current?.weather_code, current?.is_day, text);
       record.content.querySelector(".condition-icon").innerHTML = weatherIcon(icon);
       setText(record.content.querySelector(".temperature"), current ? Math.round(current.temperature_2m) + "°" + (s.units === "fahrenheit" ? "F" : "") : "—°");
-      setText(record.content.querySelector(".weather-line"), current ? `${text} · ощущается ${Math.round(current.apparent_temperature)}°`
-        : entry?.loading ? "Загрузка погоды…" : "Погода недоступна");
+      setText(record.content.querySelector(".weather-line"), current ? `${description} · ${text.feelsLike} ${Math.round(current.apparent_temperature)}°`
+        : entry?.loading ? text.loadingWeather : text.weatherUnavailable);
       const days = record.content.querySelector(".weather-forecast");
       days.hidden = !s.forecast;
-      const dayName = new Intl.DateTimeFormat("ru-RU", { weekday: "short", timeZone: "UTC" });
+      const dayName = new Intl.DateTimeFormat(text.locale, { weekday: "short", timeZone: "UTC" });
       const items = data && s.forecast ? data.daily.time.slice(1, 4).map((date, index) => {
         const wrap = element("div", { class: "weather-day" });
         wrap.append(element("span", { class: "subtle" }, dayName.format(new Date(date + "T12:00:00Z"))),
@@ -378,13 +457,14 @@ window.WallStudio = (() => {
     }
 
     function renderMusic(record) {
+      const text = moduleText(record.model);
       const active = isEditor && testAudio && !testAudio.paused;
       const current = nowPlaying.title ? nowPlaying : nativeMedia;
-      setText(record.content.querySelector(".music-titles strong"), active ? testAudio.trackTitle : current.title || current.source || "Системный звук");
-      setText(record.content.querySelector(".music-titles span"), active ? "Тестовый аудиофайл" : current.artist || "");
+      setText(record.content.querySelector(".music-titles strong"), active ? testAudio.trackTitle : current.title || current.source || text.systemAudio);
+      setText(record.content.querySelector(".music-titles span"), active ? text.testAudio : current.artist || "");
       const sounding = performance.now() - lastSound < 450;
-      const state = active ? "Playing" : current.state === "paused" ? "Paused" : current.state === "playing" || sounding ? "Playing"
-        : isEditor && nativeAudioReady === false ? "Системный звук недоступен" : "Ожидание звука";
+      const state = active ? text.playing : current.state === "paused" ? text.paused : current.state === "playing" || sounding ? text.playing
+        : isEditor && nativeAudioReady === false ? text.audioUnavailable : text.waitingAudio;
       setText(record.content.querySelector(".music-state"), state);
       const image = record.content.querySelector(".music-cover img");
       const cover = active ? "" : current.cover;
@@ -603,23 +683,26 @@ window.WallStudio = (() => {
     }
 
     function renderTelemetryStatus(record) {
+      const text = moduleText(record.model);
       const status = record.content.querySelector(".telemetry-status");
       status.hidden = !telemetry || bridgeStatus !== "stale";
       if (!status.hidden) {
-        const time = new Date(telemetry.timestamp).toLocaleTimeString("ru-RU");
-        setText(status, `Нет свежих данных. Последнее обновление: ${time}. Переподключение…`);
+        const time = new Date(telemetry.timestamp).toLocaleTimeString(text.locale);
+        setText(status, `${text.staleData} ${time}. ${text.reconnecting}`);
       }
     }
 
-    function telemetryMessage() {
-      if (bridgeStatus === "unpaired") return isEditor ? "Подключение к локальному монитору…" : "Введи «Код локального мониторинга» в свойствах обоев.";
-      if (bridgeStatus === "loading") return "Подключение к Windows…";
-      return "Запусти Wallpaper Studio для данных Windows.";
+    function telemetryMessage(record) {
+      const text = moduleText(record.model);
+      if (bridgeStatus === "unpaired") return isEditor ? text.connectingMonitor : text.enterKey;
+      if (bridgeStatus === "loading") return text.connectingWindows;
+      return text.startStudio;
     }
 
     function renderProcesses(record, force = false) {
       const s = record.model.settings;
-      const version = [bridgeStatus, telemetry?.timestamp, s.sort, s.scope, s.rows].join("|");
+      const text = moduleText(record.model);
+      const version = [text.locale, bridgeStatus, telemetry?.timestamp, s.sort, s.scope, s.rows].join("|");
       if (!force && record.processVersion === version) return;
       record.processVersion = version;
       renderTelemetryStatus(record);
@@ -636,15 +719,16 @@ window.WallStudio = (() => {
       if (!telemetry) {
         tbody.replaceChildren();
         note.hidden = false;
-        setText(note, telemetryMessage());
+        setText(note, telemetryMessage(record));
         return;
       }
       const groups = telemetry.groups.filter(group => s.scope !== "window" || group.window);
+      const nameFor = group => record.model.language === "en" && /[а-яё]/i.test(group.name) ? latinText(group.image || group.name) : group.name;
       const sign = descending ? -1 : 1;
       groups.sort((a, b) => {
-        if (sort === "name") return sign * compare.compare(a.name, b.name);
+        if (sort === "name") return sign * text.compare.compare(nameFor(a), nameFor(b));
         if (available(a[sort]) !== available(b[sort])) return available(a[sort]) ? -1 : 1;
-        return sign * ((a[sort] || 0) - (b[sort] || 0)) || compare.compare(a.name, b.name);
+        return sign * ((a[sort] || 0) - (b[sort] || 0)) || text.compare.compare(nameFor(a), nameFor(b));
       });
       const rows = [];
       const parentCell = (group) => {
@@ -658,14 +742,14 @@ window.WallStudio = (() => {
           image.addEventListener("error", () => image.remove(), { once: true });
           button.append(image);
         }
-        button.append(element("span", { title: group.name }, group.name + (group.items.length > 1 ? ` (${group.items.length})` : "")));
+        button.append(element("span", { title: group.name }, nameFor(group) + (group.items.length > 1 ? ` (${group.items.length})` : "")));
         cell.append(button);
         return row;
       };
       function values(row, group) {
         for (const [key, format, max] of [["cpu", pct, 40], ["memory", mb, 1.6 * 2 ** 30], ["io", io, 5e6]]) {
           const td = row.insertCell();
-          td.textContent = format(group[key]);
+          td.textContent = format(group[key], text);
           if (!available(group[key])) continue;
           td.classList.add("load");
           td.style.setProperty("--heat", `${Math.min(48, 4 + 39 * group[key] / max)}%`);
@@ -686,20 +770,21 @@ window.WallStudio = (() => {
       }
       tbody.replaceChildren(...rows);
       note.hidden = rows.length > 0;
-      setText(note, "Нет доступных процессов.");
+      setText(note, text.noProcesses);
     }
 
     function prepareSystem(record) {
       const grid = record.content.querySelector(".system-grid");
-      record.systemCards = systemMetrics.map(([key, name, format]) => {
+      record.systemCards = systemMetrics.map(([key, format]) => {
         const card = element("div", { class: "sys-value" });
         const caption = element("div", { class: "sys-caption" });
         const value = element("strong", {}, "—");
-        const chart = element("canvas", { class: "sys-chart", role: "img", "aria-label": `${name}, история за две минуты` });
-        caption.append(element("span", {}, name), value);
+        const chart = element("canvas", { class: "sys-chart", role: "img" });
+        const label = element("span");
+        caption.append(label, value);
         card.append(caption, chart);
         grid.append(card);
-        return { key, format, value, chart };
+        return { key, format, value, chart, label };
       });
     }
 
@@ -809,8 +894,9 @@ window.WallStudio = (() => {
     }
 
     function renderSystem(record) {
+      const text = moduleText(record.model);
       const hardware = record.model.settings.hardware;
-      const version = [bridgeStatus, telemetry?.timestamp, hardware].join("|");
+      const version = [text.locale, bridgeStatus, telemetry?.timestamp, hardware].join("|");
       if (record.systemVersion === version) return;
       record.systemVersion = version;
       renderTelemetryStatus(record);
@@ -818,13 +904,17 @@ window.WallStudio = (() => {
       const note = record.content.querySelector(".module-empty");
       note.hidden = !!telemetry;
       inner.hidden = !telemetry;
-      if (!telemetry) { setText(note, telemetryMessage()); return; }
+      for (const card of record.systemCards) {
+        setText(card.label, text[card.key]);
+        card.chart.setAttribute("aria-label", `${text[card.key]}, ${text.chartHistory}`);
+      }
+      if (!telemetry) { setText(note, telemetryMessage(record)); return; }
       for (const card of record.systemCards)
-        setText(card.value, card.format(card.key === "ram" ? ramUsage(telemetry) : telemetry[card.key]));
+        setText(card.value, card.format(card.key === "ram" ? ramUsage(telemetry) : telemetry[card.key], text));
       const details = [];
       if (hardware && telemetry.gpuName) details.push(telemetry.gpuName);
       if (hardware && available(telemetry.vramUsed))
-        details.push(`VRAM ${number.format(telemetry.vramUsed / 2 ** 30)} ГБ`);
+        details.push(`VRAM ${text.number.format(telemetry.vramUsed / 2 ** 30)} ${text.gb}`);
       setText(record.content.querySelector(".system-hardware"), details.join(" · "));
       scheduleSystemCharts();
     }
@@ -910,5 +1000,5 @@ window.WallStudio = (() => {
     renderer.setupWallpaperEngine();
   }
 
-  return { kinds, fonts, fontLabels, element, moduleDefaults, starter, createRenderer, filters, clamp, BRIDGE };
+  return { kinds, fonts, fontLabels, element, moduleDefaults, moduleText, setModuleLanguage, weatherCity, starter, createRenderer, filters, clamp, BRIDGE };
 })();

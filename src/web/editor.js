@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const { kinds, fonts, fontLabels, element: el, starter, moduleDefaults, createRenderer, clamp } = window.WallStudio;
+  const { kinds, fonts, fontLabels, element: el, starter, moduleDefaults, setModuleLanguage, createRenderer, clamp } = window.WallStudio;
   const $ = (id) => document.getElementById(id);
   const iconPaths = {
     window: "M3 5h18v14H3zM3 9h18m-14-2h1m2 0h1m2 0h1",
@@ -144,6 +144,7 @@
     const ids = new Set();
     model.modules = input.modules.slice(0, 70).filter(m => m && Object.hasOwn(kinds, m.kind)).map(item => {
       const m = moduleDefaults(item.kind, model);
+      m.language = enumValue(item.language, ["ru", "en"], "ru");
       if (typeof item.id === "string" && /^m[0-9a-f]{32}$/.test(item.id) && !ids.has(item.id)) m.id = item.id;
       ids.add(m.id);
       m.title = str(item.title, m.title, 75);
@@ -656,7 +657,7 @@
       const id = ++searchId;
       try {
         const url = new URL("https://geocoding-api.open-meteo.com/v1/search");
-        url.search = new URLSearchParams({ name: text, count: "6", language: "ru", format: "json" });
+        url.search = new URLSearchParams({ name: text, count: "6", language: m.language || "ru", format: "json" });
         const reply = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(9000) });
         if (!reply.ok) throw new Error("Request failed");
         const { results: cities = [] } = await reply.json();
@@ -748,7 +749,9 @@
         button("На передний план", () => layer(model, true), "front", "tool-button square", false),
         button("На задний план", () => layer(model, false), "back", "tool-button square", false),
         button("Удалить", () => remove(model), "trash", "tool-button square danger", false));
-      const top = section("", heading, textField("Заголовок окна", model.title, value => { model.title = value; }, { max: 75, live: true }), actions);
+      const top = section("", heading,
+        selectField("Язык модуля", model.language || "ru", value => setModuleLanguage(model, value), [["ru", "Русский"], ["en", "English"]], true),
+        textField("Заголовок окна", model.title, value => { model.title = value; }, { max: 75, live: true }), actions);
       top.classList.add("intro");
       const colors = el("div", { class: "color-settings" });
       for (const [key, label] of [["background", "Фон"], ["header", "Шапка"], ["text", "Текст"], ["accent", "Акцент"], ["border", "Рамка"]]) {
