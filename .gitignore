@@ -7,7 +7,6 @@
 *.dll
 *.pdb
 *.nupkg
-*.zip
 *.log
 *.tmp
 *.download
