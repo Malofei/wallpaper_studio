@@ -10,6 +10,7 @@ $build = Join-Path $root 'build'
 $cache = Join-Path $build 'cache'
 $dependencies = Join-Path $build 'dependencies'
 $release = Join-Path $build 'release'
+$rootExecutable = Join-Path $root 'Wallpaper Studio.exe'
 $appIcon = Join-Path $source 'wallpaper-studio.ico'
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $metadata = Join-Path $env:WINDIR 'System32\WinMetadata'
@@ -122,4 +123,16 @@ Copy-Item -LiteralPath (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD_PART
 $releaseLicenses = Join-Path $release 'licenses'
 New-Item -ItemType Directory -Force -Path $releaseLicenses | Out-Null
 Copy-Item -LiteralPath (Join-Path $root 'licenses\NAudio-LICENSE.txt'), (Join-Path $root 'licenses\font-OFL.txt') -Destination $releaseLicenses
+$temporaryExecutable = Join-Path $root ([guid]::NewGuid().ToString('N') + '.exe.tmp')
+try {
+    Copy-Item -LiteralPath (Join-Path $release 'Wallpaper Studio.exe') -Destination $temporaryExecutable
+    if (Test-Path -LiteralPath $rootExecutable) {
+        [IO.File]::Replace($temporaryExecutable, $rootExecutable, [NullString]::Value)
+    } else {
+        [IO.File]::Move($temporaryExecutable, $rootExecutable)
+    }
+} finally {
+    if (Test-Path -LiteralPath $temporaryExecutable) { Remove-Item -LiteralPath $temporaryExecutable }
+}
 Write-Host ('Built ' + (Join-Path $release 'Wallpaper Studio.exe'))
+Write-Host ('Updated ' + $rootExecutable)
